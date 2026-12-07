@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+import held from '../data/holdback.json';
+import data from '../data/eggs.json';
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mName = (m: string) => `${MON[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
+// all-zone average for each month that most zones report
+const months: Record<string, number[]> = {};
+for (const z of data.zones as any[]) for (const m of z.monthly) (months[m.month] ??= []).push(m.avg);
+const nat = Object.entries(months).filter(([, v]) => v.length >= data.zones.length / 2).map(([m, v]) => ({ m, avg: v.reduce((a, b) => a + b, 0) / v.length })).sort((a, b) => a.m.localeCompare(b.m));
+const hi = nat.slice().sort((a, b) => b.avg - a.avg)[0], lo = nat.slice().sort((a, b) => a.avg - b.avg)[0];
+const zrows = (data.zones as any[]).filter((z) => z.year_ago).map((z) => ({ z, yoy: ((z.per100 - z.year_ago.per100) / z.year_ago.per100) * 100 })).sort((a, b) => b.yoy - a.yoy);
+const faq: [string, string][] = [
+  ['When are eggs cheapest in India?', `Over the last 12 months the all-zone average was lowest in ${mName(lo.m)} (₹${lo.avg.toFixed(0)} per 100) and highest in ${mName(hi.m)} (₹${hi.avg.toFixed(0)}).`],
+  ['Why do egg prices fall in Shravan and Navratri?', 'Many households avoid eggs during these periods, so demand drops while hens keep laying, and wholesale rates fall until demand returns.'],
+  ['Why are eggs dearer in winter?', 'Demand rises in the cold months, and supply cannot rise as quickly, so NECC rates usually climb from October to January.'],
+];
+const schema = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }];
+---
+<Base schema={schema} title="Egg Price Trend in India: Monthly NECC Egg Rate, Last 12 Months | अंडे के भाव का रुझान"
+      description={`Monthly average NECC egg rate across all zones for the last 12 months: highest ${mName(hi.m)}, lowest ${mName(lo.m)}. Year-on-year change by city.`}>
+  <p class="crumbs"><a href="/">Home</a> › <a href="/egg-rate/">Egg rate</a> › Trend</p>
+  <h1>Egg price trend in India <span class="hi">| अंडे के भाव का रुझान</span></h1>
+  <p class="answer">Across all NECC zones, the monthly average egg rate ranged from <strong>₹{lo.avg.toFixed(0)} per 100 in {mName(lo.m)}</strong> to <strong>₹{hi.avg.toFixed(0)} in {mName(hi.m)}</strong> over the last 12 months.</p>
+  <h2>Monthly average, all zones</h2>
+  <div class="scroll"><table>
+    <tr><th>Month</th><th class="num">Avg ₹ per 100</th><th class="num">₹ per egg</th><th class="num">₹ per tray</th></tr>
+    {nat.slice().reverse().map((r) => <tr><td>{mName(r.m)}</td><td class="num">{r.avg.toFixed(0)}</td><td class="num">{(r.avg / 100).toFixed(2)}</td><td class="num">{(r.avg * 0.3).toFixed(0)}</td></tr>)}
+  </table></div>
+  <h2>Year-on-year change by city</h2>
+  <div class="scroll"><table>
+    <tr><th>City / zone</th><th class="num">A year ago</th><th class="num">Latest</th><th class="num">Change</th></tr>
+    {zrows.map(({ z, yoy }) => <tr><td>{held.includes(`egg-rate/${z.slug}`) ? z.zone : <a href={`/egg-rate/${z.slug}/`}>{z.zone}</a>}</td><td class="num">{z.year_ago.per100}</td><td class="num">{z.per100}</td><td class="num">{yoy >= 0 ? '+' : ''}{yoy.toFixed(1)}%</td></tr>)}
+  </table></div>
+  <p>Feed is the biggest cost in egg production, so rising <a href="/bhav/maize/">maize</a> and <a href="/bhav/soyabean/">soyabean</a> prices tend to push egg rates up over time.</p>
+  <h2>FAQ</h2>
+  {faq.map(([q, a]) => <><h3>{q}</h3><p>{a}</p></>)}
+  <p><a href="/egg-rate/">Egg rate today</a> · <a href="/egg-tray-price/">Egg tray price</a></p>
+</Base>
