@@ -139,6 +139,27 @@ def load_town_demand():
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
+def usual_prices(days):
+    """commodity -> median modal price over all stored days (the yardstick for spotting entry errors)."""
+    g = defaultdict(list)
+    for rows in days.values():
+        for r in rows:
+            g[r["commodity"]].append(r["modal_price"])
+    return {c: med(xs) for c, xs in g.items() if len(xs) >= 10}
+
+
+def is_entry_error(r, usual):
+    """True when a mandi clearly typed the price in the wrong unit: Rs per kg (or 0.01) in the
+    Rs-per-quintal column, or extra zeros. We drop such rows instead of guessing the right figure."""
+    p, u = r["modal_price"], usual.get(r["commodity"])
+    if p < 1:
+        return True
+    if not u:
+        return False
+    q = p / u
+    return q < 0.05 or (p < 100 and q < 0.15) or q > 20 or (q > 10 and p > 50000)
+
+
 def build_mandi():
     days = {}
     # date-named snapshots only (YYYY-MM-DD.json[.gz]); _totals.json is fetch bookkeeping, not prices
@@ -148,6 +169,10 @@ def build_mandi():
         days[day] = json.loads(raw.decode("utf-8"))
     if not days:
         raise SystemExit("No daily snapshots yet - run scripts/fetch_mandi.py first.")
+    usual = usual_prices(days)
+    before = sum(map(len, days.values()))
+    days = {d: ok for d, rows in days.items() if (ok := [r for r in rows if not is_entry_error(r, usual)])}
+    print(f"entry errors dropped: {before - sum(map(len, days.values()))} of {before} rows")
     dates = sorted(days)
     latest = dates[-1]
     demand = load_town_demand()
@@ -260,7 +285,7 @@ def build_mandi():
         })
 
     states = sorted({x["state"] for x in town_items})
-    return {"latest": latest, "days_stored": len(dates), "total_reports": len(days[latest]),
+    return {"usual": usual, "latest": latest, "days_stored": len(dates), "total_reports": len(days[latest]),
             "towns": sorted(town_items, key=lambda x: (-x["demand"], x["town"])),
             "crops": crop_items, "states": [{"name": s, "slug": slugify(s)} for s in states]}
 
@@ -310,7 +335,7 @@ def build_eggs():
     return {"latest": latest, "zones": sorted(zones, key=lambda z: z["zone"])}
 
 
-def attach_today(m):
+def attach_today(m, usual):
     """Add today's partial prices (data/today.json.gz from fetch_today.py) to published towns.
     Only used when the file is for today's India date; otherwise towns show the last complete day only."""
     from datetime import datetime, timedelta, timezone
@@ -323,6 +348,8 @@ def attach_today(m):
         return None
     by_town = defaultdict(list)
     for r in t["rows"]:
+        if is_entry_error(r, usual):
+            continue
         by_town[(r["state"], r["district"], town_of(r["market"]))].append(r)
     n = 0
     for x in m["towns"]:
@@ -349,9 +376,10 @@ def attach_today(m):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     m = build_mandi()
+    usual = m.pop("usual")
     # Only published towns carry full detail into the site bundle
     m = dict(m, towns_total=len(m["towns"]), towns=[x for x in m["towns"] if x["published"]])
-    m["today"] = attach_today(m)
+    m["today"] = attach_today(m, usual)
     (OUT / "mandi.json").write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
     e = build_eggs()
     (OUT / "eggs.json").write_text(json.dumps(e, ensure_ascii=False), encoding="utf-8")

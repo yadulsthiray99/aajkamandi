@@ -10,6 +10,7 @@ import Base from '../layouts/Base.astro';
     <li><strong>Modal price</strong> is the price at which most of the day's trade took place; min and max are the day's range.</li>
     <li>Market yards in the same town (for example a grain yard and a fruit &amp; vegetable yard) are shown together on one mandi page.</li>
     <li>Change compares with the same mandi's previous report for that crop. Trend charts use the median modal price per day.</li>
+    <li>Some mandis type a price in the wrong unit (for example ₹25 per kg in the per-quintal column, or 0.01). We leave out a row when its price is far outside the crop's usual range, instead of guessing the correct figure.</li>
   </ul>
   <h2>Egg rates</h2>
   <p>Source: NECC (National Egg Coordination Committee) daily suggested egg prices, quoted per 100 eggs. NECC states that these are suggested prices only, that it does not engage in trade, and that actual prices may vary.</p>
