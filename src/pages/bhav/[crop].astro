@@ -3,7 +3,7 @@ import held from '../../data/holdback.json';
 import Base from '../../layouts/Base.astro';
 import Trend from '../../components/Trend.astro';
 import data from '../../data/mandi.json';
-import { inr, perKg, dateEn, dateHi } from '../../lib/fmt';
+import { inr, perKg, dateEn, dateHi, weekMove } from '../../lib/fmt';
 import { mspFor } from '../../data/msp';
 import { CROP_NOTES } from '../../data/crop-notes';
 
@@ -12,6 +12,7 @@ export function getStaticPaths() {
 }
 const { c } = Astro.props as { c: any };
 const hi = c.hindi ?? c.label;
+const wk = weekMove(c.history);
 const msp = mspFor(c.slug);
 const note = CROP_NOTES[c.slug];
 const gap = msp ? Math.round((c.modal_median - msp.msp) / msp.msp * 100) : 0;
@@ -27,6 +28,8 @@ const schema = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', i
   <p class="crumbs"><a href="/">Home</a> › <a href="/bhav/">Crops</a> › {c.label}</p>
   <h1>{c.label} Mandi Bhav Today <span class="hi">| {hi} का भाव</span></h1>
   <p class="answer"><span class="hi">{hi} का भाव {dateHi(c.date)}:</span> India median <strong>₹{inr(c.modal_median)}/quintal</strong> (₹{perKg(c.modal_median)}/kg) across <strong>{c.markets} mandis</strong> in {c.states} states. Lowest modal price ₹{inr(c.cheapest.modal_price)} at {c.cheapest.market} ({c.cheapest.state}); highest ₹{inr(c.dearest.modal_price)} at {c.dearest.market} ({c.dearest.state}).</p>
+
+  {wk && <p class="week hi"><strong class={wk.dir > 0 ? 'up' : wk.dir < 0 ? 'down' : ''}>{wk.dir > 0 ? `▲ इस हफ्ते ${hi} का भाव बढ़ा` : wk.dir < 0 ? `▼ इस हफ्ते ${hi} का भाव घटा` : `= इस हफ्ते ${hi} का भाव लगभग बराबर`}</strong>: {dateHi(wk.from.date)} को ₹{inr(wk.from.modal)}, {dateHi(wk.to.date)} को ₹{inr(wk.to.modal)} प्रति क्विंटल ({wk.pct > 0 ? '+' : ''}{wk.pct.toFixed(1)}%)। <span class="muted">हर दिन रिपोर्ट करने वाली मंडियां बदलती हैं, इसलिए औसत भी बदलता है।</span></p>}
 
   <Trend points={c.history} label={`${c.label} India median`} />
 

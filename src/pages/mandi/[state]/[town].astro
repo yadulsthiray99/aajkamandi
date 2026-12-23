@@ -3,7 +3,7 @@ import held from '../../../data/holdback.json';
 import Base from '../../../layouts/Base.astro';
 import Trend from '../../../components/Trend.astro';
 import data from '../../../data/mandi.json';
-import { inr, perKg, dateEn, dateHi, change } from '../../../lib/fmt';
+import { inr, perKg, dateEn, dateHi, change, weekMove } from '../../../lib/fmt';
 
 export function getStaticPaths() {
   return data.towns.filter((t: any) => !held.includes(`mandi/${t.state_slug}/${t.slug}`)).map((t: any) => ({ params: { state: t.state_slug, town: t.slug }, props: { t } }));
@@ -20,6 +20,8 @@ const trends = Object.entries(t.history as Record<string, { date: string; modal:
 // last 5 reported modal prices for the main crops: real town-specific numbers, useful on quiet (Sunday) days too
 const recentDates = [...new Set(trends.flatMap(([, pts]) => pts.map((p) => p.date)))].sort().slice(-5);
 const recent = trends.slice(0, 5).map(([c, pts]) => ({ c, vals: recentDates.map((d) => pts.find((p) => p.date === d)?.modal ?? null) }));
+// this week's move for the crops shown in the headline
+const week = headline.map((r: any) => ({ n: r.hindi ?? r.label, w: weekMove(((t.history as any)[r.commodity] ?? (t.history as any)[r.label] ?? []) as any) })).filter((x: any) => x.w);
 const ups = t.rows.filter((r: any) => r.prev_modal && r.modal > r.prev_modal).length;
 const downs = t.rows.filter((r: any) => r.prev_modal && r.modal < r.prev_modal).length;
 // Crop pages we publish, keyed by Agmarknet commodity name, so table rows can link to them
@@ -61,6 +63,7 @@ const schema = [
     {headline.map((r: any, i: number) => <>{i > 0 && ', '}<strong>{r.hindi ?? r.label} ₹{inr(r.modal)}</strong></>)} प्रति क्विंटल।
     <br /><span class="muted">Latest prices reported on {dateEn(t.date)} for {t.rows.length} entries across {crops.length} crops{(ups || downs) ? `; ${ups} up and ${downs} down since the previous report` : ''}.</span>
   </p>
+  {week.length > 0 && <p class="week hi"><strong>एक हफ्ते में:</strong> {week.map((x: any, i: number) => <>{i > 0 && ' · '}{x.n}{' '}<span class={x.w.dir > 0 ? 'up' : x.w.dir < 0 ? 'down' : ''}>{x.w.dir > 0 ? '▲' : x.w.dir < 0 ? '▼' : '='} ₹{inr(Math.abs(x.w.diff))}</span></>)}</p>}
   {!td && t.date < (data as any).latest && (
     <p class="muted"><span class="hi">{hiName} मंडी ने {dateHi((data as any).latest)} और आज के भाव अभी तक जारी नहीं किए हैं, इसलिए यहाँ इसके सबसे ताज़ा भाव ({dateHi(t.date)}) दिखाए गए हैं। नए भाव आते ही यह पेज अपने-आप अपडेट हो जाता है।</span> {t.town} mandi has not reported prices for {dateEn((data as any).latest)} or today yet; these are its latest reported prices.</p>
   )}

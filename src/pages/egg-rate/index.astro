@@ -23,11 +23,11 @@ const schema = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEnti
   <p class="answer">On {dateEn(data.latest)} the NECC egg price averaged <strong>₹{avg.toFixed(0)} per 100 eggs (₹{(avg / 100).toFixed(2)} per egg)</strong> across {today.length} zones. Cheapest: {today[0]?.zone} ₹{today[0]?.per100}; dearest: {today[today.length - 1]?.zone} ₹{today[today.length - 1]?.per100}.</p>
   <p class="toc"><a href="#namakkal">Namakkal</a> · <a href="#how">How NECC rates work</a> · <a href="#why">Why prices change</a> · <a href="/egg-tray-price/">Tray price</a> · <a href="/egg-rate-trend/">Trend</a> · <a href="#faq">FAQ</a></p>
   <div class="scroll"><table>
-    <tr><th>City / zone</th><th>Date</th><th class="num">₹ per 100</th><th class="num">₹ per egg</th><th class="num">Change</th></tr>
+    <tr><th>City / zone</th><th>Date</th><th class="num">₹ per 100</th><th class="num">₹ per egg</th><th class="num">₹ per tray (30)</th><th class="num">Change</th></tr>
     {zones.map((z: any) => (
       <tr>
         <td>{held.includes(`egg-rate/${z.slug}`) ? z.zone : <a href={`/egg-rate/${z.slug}/`}>{z.zone}</a>}</td><td>{dateEn(z.date)}</td>
-        <td class="num">{z.per100}</td><td class="num">{(z.per100 / 100).toFixed(2)}</td>
+        <td class="num">{z.per100}</td><td class="num">{(z.per100 / 100).toFixed(2)}</td><td class="num">{(z.per100 * 0.3).toFixed(0)}</td>
         <td class={`num ${z.change > 0 ? 'up' : z.change < 0 ? 'down' : ''}`}>{z.change == null ? '—' : z.change > 0 ? `▲ ${z.change}` : z.change < 0 ? `▼ ${Math.abs(z.change)}` : '='}</td>
       </tr>
     ))}

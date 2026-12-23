@@ -11,3 +11,13 @@ export const change = (now: number, prev: number | null | undefined) => {
   const diff = now - prev;
   return { diff, pct: (diff / prev) * 100 };
 };
+
+/** Latest price against the report nearest to 7 days earlier (5-9 days back), or null when there is none. */
+export function weekMove(pts: { date: string; modal: number }[]) {
+  if (pts.length < 2) return null;
+  const last = pts[pts.length - 1], day = (s: string) => Date.parse(s + 'T00:00:00Z') / 864e5;
+  const old = pts.map((p) => ({ p, ago: day(last.date) - day(p.date) })).filter((x) => x.ago >= 5 && x.ago <= 9).sort((a, b) => Math.abs(a.ago - 7) - Math.abs(b.ago - 7))[0];
+  if (!old || !old.p.modal) return null;
+  const diff = last.modal - old.p.modal, pct = (diff / old.p.modal) * 100;
+  return { diff, pct, dir: Math.abs(pct) < 1 ? 0 : Math.sign(diff), from: old.p, to: last };
+}
